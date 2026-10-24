@@ -1,14 +1,10 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { guard } from "@/lib/session-helpers";
 import { supabaseRest } from "@/lib/supabase-rest";
 
-export async function PATCH(
-  _req: Request,
-  { params }: { params: { id: string } }
-) {
-  const session = await getServerSession(authOptions);
-  if (!session) return NextResponse.json({ error: "Nao autorizado" }, { status: 401 });
+export async function PATCH(_req: Request, { params }: { params: { id: string } }) {
+  const { error } = await guard(["admin", "balcao"]);
+  if (error) return error;
 
   const [checkin] = await supabaseRest<{ checked_out_at: string | null }[]>("crachas_checkins", {
     query: {
@@ -36,12 +32,9 @@ export async function PATCH(
   return NextResponse.json({ ok: true, checkin: updated });
 }
 
-export async function DELETE(
-  _req: Request,
-  { params }: { params: { id: string } }
-) {
-  const session = await getServerSession(authOptions);
-  if (!session) return NextResponse.json({ error: "Nao autorizado" }, { status: 401 });
+export async function DELETE(_req: Request, { params }: { params: { id: string } }) {
+  const { error } = await guard(["admin", "balcao"]);
+  if (error) return error;
 
   await supabaseRest("crachas_checkins", {
     method: "DELETE",

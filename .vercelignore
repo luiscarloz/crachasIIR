@@ -1,0 +1,10 @@
+# Segredos e artefatos locais — nunca enviar no deploy
+CREDENCIAIS.md
+CREDENCIAIS.pdf
+credenciais.html
+supabase-*.sql
+scripts/
+*.csv
+.DS_Store
+_pdl_hold/
+backups/

@@ -2,14 +2,21 @@
 
 import { useSession, signOut } from "next-auth/react";
 import { useRouter, usePathname } from "next/navigation";
-import Image from "next/image";
 import Link from "next/link";
 import { useEffect } from "react";
+import { BASE_PATH } from "@/lib/base-path";
+import type { Role } from "@/lib/auth";
 
-const navItems = [
-  { href: "/dashboard", label: "Check-in" },
-  { href: "/dashboard/voluntarios", label: "Voluntarios" },
-  { href: "/dashboard/relatorios", label: "Relatorios" },
+type NavItem = { href: string; label: string; roles: Role[] };
+
+const NAV_ITEMS: NavItem[] = [
+  { href: "/dashboard", label: "Check-in", roles: ["admin", "balcao"] },
+  { href: "/dashboard/cultos", label: "Cultos", roles: ["admin"] },
+  { href: "/dashboard/escala", label: "Escala", roles: ["admin", "leader"] },
+  { href: "/dashboard/areas", label: "Áreas", roles: ["admin"] },
+  { href: "/dashboard/voluntarios", label: "Voluntários", roles: ["admin", "leader"] },
+  { href: "/dashboard/relatorios", label: "Relatórios", roles: ["admin", "leader"] },
+  { href: "/dashboard/usuarios", label: "Usuários", roles: ["admin"] },
 ];
 
 export default function DashboardLayout({
@@ -35,6 +42,9 @@ export default function DashboardLayout({
 
   if (!session) return null;
 
+  const role = (session.user?.role ?? "balcao") as Role;
+  const navItems = NAV_ITEMS.filter((item) => item.roles.includes(role));
+
   return (
     <div className="min-h-screen bg-[#f4f1ea]">
       <nav className="bg-white/95 shadow-sm border-b border-stone-200">
@@ -42,17 +52,15 @@ export default function DashboardLayout({
           <div className="flex justify-between h-16 items-center">
             <div className="flex items-center gap-8">
               <Link href="/dashboard" className="flex items-center gap-3">
-                <Image
-                  src="/iir-logo.svg"
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={`${BASE_PATH}/iir-logo.svg`}
                   alt="IIR"
-                  width={51}
-                  height={36}
                   className="h-9 w-auto"
-                  priority
                 />
                 <span className="sr-only">IIR</span>
               </Link>
-              <div className="flex gap-1">
+              <div className="flex gap-1 flex-wrap">
                 {navItems.map((item) => (
                   <Link
                     key={item.href}
@@ -68,12 +76,19 @@ export default function DashboardLayout({
                 ))}
               </div>
             </div>
-            <button
-              onClick={() => signOut({ callbackUrl: "/login" })}
-              className="text-sm text-stone-500 hover:text-stone-900"
-            >
-              Sair
-            </button>
+            <div className="flex items-center gap-4">
+              {session.user?.name && (
+                <span className="hidden sm:inline text-sm text-stone-500">
+                  {session.user.name}
+                </span>
+              )}
+              <button
+                onClick={() => signOut({ callbackUrl: `${BASE_PATH}/login` })}
+                className="text-sm text-stone-500 hover:text-stone-900"
+              >
+                Sair
+              </button>
+            </div>
           </div>
         </div>
       </nav>

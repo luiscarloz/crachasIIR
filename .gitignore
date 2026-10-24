@@ -6,3 +6,15 @@ node_modules
 .env.development.local
 *.tsbuildinfo
 next-env.d.ts
+.vercel
+.env*
+
+# Segredos gerados pelo seed — contêm senhas em texto puro
+CREDENCIAIS.md
+CREDENCIAIS.pdf
+credenciais.html
+supabase-seed-users.sql
+.DS_Store
+
+# Backups do banco (dados pessoais + hashes de senha) — nunca commitar
+backups/

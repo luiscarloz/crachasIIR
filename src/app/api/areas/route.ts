@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { guard } from "@/lib/session-helpers";
 import { supabaseRest } from "@/lib/supabase-rest";
+import { slugify } from "@/lib/slug";
 
 export async function GET() {
-  const session = await getServerSession(authOptions);
-  if (!session) return NextResponse.json({ error: "Nao autorizado" }, { status: 401 });
+  const { error } = await guard();
+  if (error) return error;
 
   const sorted = await supabaseRest("crachas_areas", {
     query: {
@@ -18,17 +18,33 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const session = await getServerSession(authOptions);
-  if (!session) return NextResponse.json({ error: "Nao autorizado" }, { status: 401 });
+  const { error } = await guard(["admin"]);
+  if (error) return error;
 
   const { name } = await req.json();
-  if (!name) return NextResponse.json({ error: "Nome obrigatorio" }, { status: 400 });
+  const trimmed = name?.trim();
+  if (!trimmed) return NextResponse.json({ error: "Nome obrigatorio" }, { status: 400 });
 
-  const [area] = await supabaseRest("crachas_areas", {
+  const slug = slugify(trimmed);
+  if (!slug) return NextResponse.json({ error: "Nome invalido" }, { status: 400 });
+
+  // Nao deixa criar area equivalente a uma existente (ex.: "APOIO" vs "Apoio").
+  const existing = (await supabaseRest("crachas_areas", {
+    query: { select: "name", slug: `eq.${slug}`, limit: "1" },
+  })) as { name: string }[];
+  if (existing.length > 0) {
+    return NextResponse.json(
+      { error: `Ja existe a area "${existing[0].name}".` },
+      { status: 409 }
+    );
+  }
+
+  const [area] = (await supabaseRest("crachas_areas", {
     method: "POST",
-    body: { name },
+    body: { name: trimmed, slug },
+    query: { select: "*" },
     prefer: "return=representation",
-  }) as unknown[];
+  })) as unknown[];
 
   return NextResponse.json(area);
 }

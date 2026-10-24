@@ -1,25 +1,29 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { guard } from "@/lib/session-helpers";
 import { supabaseRest, todayInSaoPaulo } from "@/lib/supabase-rest";
 
 type SupabaseCheckin = {
   id: string;
   service_type: string;
+  service_id: string | null;
+  is_walkin: boolean;
   checked_in_at: string;
   checked_out_at: string | null;
   date: string;
   volunteer: {
     id: string;
     name: string;
-    area: { id: string; name: string };
-  };
+    whatsapp: string | null;
+    area: { id: string; name: string } | null;
+  } | null;
 };
 
 function formatCheckin(row: SupabaseCheckin) {
   return {
     id: row.id,
     serviceType: row.service_type,
+    serviceId: row.service_id,
+    isWalkin: row.is_walkin,
     checkedInAt: row.checked_in_at,
     checkedOutAt: row.checked_out_at,
     date: row.date,
@@ -27,17 +31,22 @@ function formatCheckin(row: SupabaseCheckin) {
   };
 }
 
+const SELECT =
+  "id,service_type,service_id,is_walkin,checked_in_at,checked_out_at,date,volunteer:crachas_volunteers(id,name,whatsapp,area:crachas_areas(id,name))";
+
 export async function GET(req: Request) {
-  const session = await getServerSession(authOptions);
-  if (!session) return NextResponse.json({ error: "Nao autorizado" }, { status: 401 });
+  const { error } = await guard();
+  if (error) return error;
 
   const { searchParams } = new URL(req.url);
+  const serviceId = searchParams.get("serviceId");
   const date = searchParams.get("date");
   const serviceType = searchParams.get("serviceType");
 
   const result = await supabaseRest<SupabaseCheckin[]>("crachas_checkins", {
     query: {
-      select: "*,volunteer:crachas_volunteers(*,area:crachas_areas(id,name))",
+      select: SELECT,
+      ...(serviceId ? { service_id: `eq.${serviceId}` } : {}),
       ...(date ? { date: `eq.${date}` } : {}),
       ...(serviceType ? { service_type: `eq.${serviceType}` } : {}),
       order: "checked_out_at.asc.nullsfirst,checked_in_at.desc",
@@ -48,22 +57,25 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const session = await getServerSession(authOptions);
-  if (!session) return NextResponse.json({ error: "Nao autorizado" }, { status: 401 });
+  const { error } = await guard(["admin", "balcao"]);
+  if (error) return error;
 
-  const { volunteerId, serviceType } = await req.json();
-  if (!volunteerId || !serviceType) {
-    return NextResponse.json({ error: "Voluntario e tipo de culto obrigatorios" }, { status: 400 });
+  const { volunteerId, serviceId, isWalkin } = await req.json();
+  if (!volunteerId || !serviceId) {
+    return NextResponse.json({ error: "Voluntario e culto obrigatorios" }, { status: 400 });
   }
 
-  const today = todayInSaoPaulo();
+  // Data do check-in = data do culto.
+  const [service] = await supabaseRest<{ date: string }[]>("crachas_services", {
+    query: { select: "date", id: `eq.${serviceId}`, limit: "1" },
+  });
+  const sessionDate = service?.date ?? todayInSaoPaulo();
 
   const existing = await supabaseRest<unknown[]>("crachas_checkins", {
     query: {
       select: "id",
       volunteer_id: `eq.${volunteerId}`,
-      service_type: `eq.${serviceType}`,
-      date: `eq.${today}`,
+      service_id: `eq.${serviceId}`,
       checked_out_at: "is.null",
       limit: "1",
     },
@@ -77,12 +89,12 @@ export async function POST(req: Request) {
     method: "POST",
     body: {
       volunteer_id: volunteerId,
-      service_type: serviceType,
-      date: today,
+      service_id: serviceId,
+      service_type: serviceId,
+      date: sessionDate,
+      is_walkin: !!isWalkin,
     },
-    query: {
-      select: "*,volunteer:crachas_volunteers(*,area:crachas_areas(id,name))",
-    },
+    query: { select: SELECT },
     prefer: "return=representation",
   });
 
