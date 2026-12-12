@@ -65,7 +65,14 @@ export default function VoluntariosPage() {
     e.preventDefault();
     if (loading) return; // evita duplo-clique criar duplicata
     const areaIds = isAdmin ? Array.from(addAreas) : [leaderAreaId];
-    if (!name.trim() || areaIds.filter(Boolean).length === 0) return;
+    if (!name.trim()) return;
+    if (areaIds.filter(Boolean).length === 0) {
+      setMsg({
+        text: isAdmin ? "Marque ao menos uma área." : "Sua conta não tem área vinculada. Fale com o admin.",
+        type: "error",
+      });
+      return;
+    }
     setLoading(true);
     setMsg({ text: "", type: "success" });
     const res = await fetch(api("/api/volunteers"), {
@@ -306,7 +313,10 @@ function EditModal({
         <input value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} className={inputCls} placeholder="WhatsApp (com DDD)" />
         {isAdmin && (
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-stone-500 mb-2">Áreas</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-stone-500 mb-2">
+              Áreas
+              {areaIds.size === 0 && <span className="ml-2 normal-case text-red-600">marque ao menos uma</span>}
+            </p>
             <div className="max-h-48 overflow-y-auto grid grid-cols-2 gap-1 border border-stone-200 rounded-xl p-2">
               {areas.map((a) => (
                 <label key={a.id} className="flex items-center gap-2 px-2 py-1 rounded hover:bg-stone-50 cursor-pointer text-sm">
@@ -323,7 +333,7 @@ function EditModal({
           </button>
           <button
             onClick={save}
-            disabled={saving || !name.trim() || !whatsapp.trim()}
+            disabled={saving || !name.trim() || !whatsapp.trim() || (isAdmin && areaIds.size === 0)}
             className="rounded-xl bg-stone-950 px-4 py-2 font-medium text-white hover:bg-stone-800 disabled:bg-stone-400"
           >
             {saving ? "Salvando..." : "Salvar"}

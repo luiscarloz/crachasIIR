@@ -32,7 +32,7 @@ function formatCheckin(row: SupabaseCheckin) {
 }
 
 const SELECT =
-  "id,service_type,service_id,is_walkin,checked_in_at,checked_out_at,date,volunteer:crachas_volunteers(id,name,whatsapp,area:crachas_areas(id,name))";
+  "id,service_type,service_id,is_walkin,checked_in_at,checked_out_at,date,volunteer:crachas_volunteers(id,name,whatsapp,area:crachas_areas!crachas_volunteers_area_id_fkey(id,name))";
 
 export async function GET(req: Request) {
   const { error } = await guard();

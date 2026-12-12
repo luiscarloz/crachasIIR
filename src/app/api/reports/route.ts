@@ -39,7 +39,7 @@ export async function GET(req: Request) {
   const filtered = await supabaseRest<ReportCheckin[]>("crachas_checkins", {
     query: {
       select:
-        "volunteer_id,checked_in_at,service:crachas_services(call_time),volunteer:crachas_volunteers(id,name,area:crachas_areas(id,name))",
+        "volunteer_id,checked_in_at,service:crachas_services(call_time),volunteer:crachas_volunteers(id,name,area:crachas_areas!crachas_volunteers_area_id_fkey(id,name))",
       date: `gte.${startDate}`,
       and: `(date.lte.${endDate})`,
     },

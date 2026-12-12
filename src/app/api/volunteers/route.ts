@@ -109,23 +109,30 @@ export async function POST(req: Request) {
     );
   }
 
-  const [volunteer] = (await supabaseRest("crachas_volunteers", {
-    method: "POST",
-    body: {
-      name,
-      area_id: areaIds[0],
-      active: true,
-      whatsapp: whats,
-    },
-    query: { select: "id" },
-    prefer: "return=representation",
-  })) as { id: string }[];
+  let volunteer: { id: string };
+  try {
+    [volunteer] = (await supabaseRest("crachas_volunteers", {
+      method: "POST",
+      body: {
+        name,
+        area_id: areaIds[0],
+        active: true,
+        whatsapp: whats,
+      },
+      query: { select: "id" },
+      prefer: "return=representation",
+    })) as { id: string }[];
 
-  await supabaseRest("crachas_volunteer_areas", {
-    method: "POST",
-    body: areaIds.map((area_id) => ({ volunteer_id: volunteer.id, area_id })),
-    prefer: "resolution=ignore-duplicates",
-  });
+    await supabaseRest("crachas_volunteer_areas", {
+      method: "POST",
+      body: areaIds.map((area_id) => ({ volunteer_id: volunteer.id, area_id })),
+      prefer: "resolution=ignore-duplicates",
+    });
+  } catch (e) {
+    // Mostra o motivo real na tela em vez do "Não foi possível adicionar" genérico.
+    console.error("POST volunteer", e);
+    return NextResponse.json({ error: `Erro ao adicionar: ${(e as Error).message}` }, { status: 500 });
+  }
 
   const [full] = await supabaseRest<VolunteerRow[]>("crachas_volunteers", {
     query: { select: SELECT, id: `eq.${volunteer.id}`, limit: "1" },

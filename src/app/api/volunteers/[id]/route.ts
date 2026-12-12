@@ -52,28 +52,40 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
   }
 
   // Alterar áreas: só admin (líder não move voluntário entre áreas).
+  let areaIds: string[] | null = null;
   if (Array.isArray(body.areaIds) && !scope) {
-    const areaIds: string[] = Array.from(new Set<string>(body.areaIds.filter(Boolean)));
-    await supabaseRest("crachas_volunteer_areas", {
-      method: "DELETE",
-      query: { volunteer_id: `eq.${params.id}` },
-    });
-    if (areaIds.length) {
+    areaIds = Array.from(new Set<string>(body.areaIds.filter(Boolean)));
+    // area_id é NOT NULL no banco: sem área o PATCH falhava (500 genérico).
+    if (areaIds.length === 0) {
+      return NextResponse.json({ error: "Selecione ao menos uma area" }, { status: 400 });
+    }
+    patch.area_id = areaIds[0];
+  }
+
+  try {
+    if (Object.keys(patch).length) {
+      await supabaseRest("crachas_volunteers", {
+        method: "PATCH",
+        body: patch,
+        query: { id: `eq.${params.id}` },
+      });
+    }
+    if (areaIds) {
+      // Insere as novas antes de remover as desmarcadas: se algo falhar no
+      // meio, o voluntário não fica sem nenhuma área.
       await supabaseRest("crachas_volunteer_areas", {
         method: "POST",
         body: areaIds.map((area_id) => ({ volunteer_id: params.id, area_id })),
         prefer: "resolution=ignore-duplicates",
       });
+      await supabaseRest("crachas_volunteer_areas", {
+        method: "DELETE",
+        query: { volunteer_id: `eq.${params.id}`, area_id: `not.in.(${areaIds.join(",")})` },
+      });
     }
-    patch.area_id = areaIds[0] ?? null;
-  }
-
-  if (Object.keys(patch).length) {
-    await supabaseRest("crachas_volunteers", {
-      method: "PATCH",
-      body: patch,
-      query: { id: `eq.${params.id}` },
-    });
+  } catch (e) {
+    console.error("PATCH volunteer", e);
+    return NextResponse.json({ error: `Erro ao salvar: ${(e as Error).message}` }, { status: 500 });
   }
 
   const [full] = await supabaseRest<VolunteerRow[]>("crachas_volunteers", {

@@ -44,7 +44,7 @@ export async function POST(req: Request) {
   const { error } = await guard(["admin"]);
   if (error) return error;
 
-  const { date, turno, callTime } = await req.json();
+  const { date, turno, callTime, name } = await req.json();
   if (!date || (turno !== "manha" && turno !== "noite")) {
     return NextResponse.json({ error: "Data e turno (manha/noite) obrigatorios" }, { status: 400 });
   }
@@ -54,7 +54,8 @@ export async function POST(req: Request) {
     body: {
       date,
       turno,
-      label: serviceLabel(date, turno),
+      // Nome opcional (ex.: "Conferência", "Revival Week"); sem nome usa "Sábado · Noite".
+      label: typeof name === "string" && name.trim() ? name.trim() : serviceLabel(date, turno),
       call_time: callTime || null,
     },
     query: { select: "id,date,turno,label,call_time", on_conflict: "date,turno" },

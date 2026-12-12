@@ -48,6 +48,8 @@ export async function supabaseRest<T>(
     throw new Error(`Supabase ${method} ${table} failed: ${details}`);
   }
 
-  if (res.status === 204) return undefined as T;
-  return res.json() as Promise<T>;
+  // Sem `return=representation` o Supabase responde 201/204 com corpo vazio.
+  const text = await res.text();
+  if (!text) return undefined as T;
+  return JSON.parse(text) as T;
 }

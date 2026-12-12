@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { api } from "@/lib/base-path";
-import { shortDate, weekdayName } from "@/lib/service-format";
+import { serviceLabel, shortDate, weekdayName } from "@/lib/service-format";
 
 type Service = {
   id: string;
@@ -33,6 +33,7 @@ export default function CultosPage() {
   const [date, setDate] = useState("");
   const [turno, setTurno] = useState<"manha" | "noite">("manha");
   const [callTime, setCallTime] = useState("");
+  const [name, setName] = useState("");
 
   const load = useCallback(async () => {
     const res = await fetch(api(`/api/services?month=${month}&year=${year}`));
@@ -51,11 +52,12 @@ export default function CultosPage() {
     const res = await fetch(api("/api/services"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ date, turno, callTime: callTime || null }),
+      body: JSON.stringify({ date, turno, callTime: callTime || null, name }),
     });
     if (res.ok) {
       setDate("");
       setCallTime("");
+      setName("");
       setMessage({ text: "Culto salvo.", type: "success" });
       load();
     } else {
@@ -92,6 +94,20 @@ export default function CultosPage() {
     }
     const res = await fetch(api(`/api/services/${id}`), { method: "DELETE" });
     if (res.ok) load();
+  }
+
+  async function renameService(s: Service) {
+    const fallback = serviceLabel(s.date, s.turno);
+    const current = s.label === fallback ? "" : s.label;
+    const next = prompt("Nome do culto (deixe vazio para o padrão):", current);
+    if (next === null) return;
+    const res = await fetch(api(`/api/services/${s.id}`), {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ label: next.trim() || fallback }),
+    });
+    if (res.ok) load();
+    else setMessage({ text: "Erro ao renomear culto", type: "error" });
   }
 
   return (
@@ -156,6 +172,16 @@ export default function CultosPage() {
           <h2 className="font-semibold text-stone-900 mb-4">Adicionar culto avulso</h2>
           <form onSubmit={addOne} className="space-y-3">
             <div>
+              <label className={labelCls}>Nome do culto (opcional)</label>
+              <input
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Ex.: Conferência, Revival Week"
+                className={inputCls}
+              />
+            </div>
+            <div>
               <label className={labelCls}>Data</label>
               <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={inputCls} />
             </div>
@@ -205,13 +231,26 @@ export default function CultosPage() {
                     {s.turno === "manha" ? "Manhã" : "Noite"}
                     {s.call_time ? ` · chamada ${s.call_time.slice(0, 5)}` : ""}
                   </span>
+                  {s.label !== serviceLabel(s.date, s.turno) && (
+                    <span className="ml-2 text-xs bg-amber-50 text-amber-800 px-2 py-0.5 rounded-full font-medium">
+                      {s.label}
+                    </span>
+                  )}
                 </div>
-                <button
-                  onClick={() => removeService(s.id)}
-                  className="text-sm text-red-600 hover:text-red-700 font-medium"
-                >
-                  Excluir
-                </button>
+                <div className="flex gap-3 shrink-0">
+                  <button
+                    onClick={() => renameService(s)}
+                    className="text-sm text-stone-600 hover:text-stone-900 font-medium"
+                  >
+                    Renomear
+                  </button>
+                  <button
+                    onClick={() => removeService(s.id)}
+                    className="text-sm text-red-600 hover:text-red-700 font-medium"
+                  >
+                    Excluir
+                  </button>
+                </div>
               </div>
             ))}
           </div>
