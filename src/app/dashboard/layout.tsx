@@ -11,6 +11,7 @@ type NavItem = { href: string; label: string; roles: Role[] };
 
 const NAV_ITEMS: NavItem[] = [
   { href: "/dashboard", label: "Check-in", roles: ["admin", "balcao"] },
+  { href: "/dashboard/entradas", label: "Entradas", roles: ["admin", "balcao"] },
   { href: "/dashboard/cultos", label: "Cultos", roles: ["admin"] },
   { href: "/dashboard/escala", label: "Escala", roles: ["admin", "leader"] },
   { href: "/dashboard/areas", label: "Áreas", roles: ["admin"] },
